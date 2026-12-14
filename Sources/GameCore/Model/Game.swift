@@ -291,7 +291,7 @@ public final class Game {
             r.cellCleared = cell.layers.isEmpty
             state.stats.layersCleared += 1
 
-            let basket = 1 + 0.10 * Double(state.upgradeLevel(Upgrades.baskets))
+            let basket = (1 + 0.10 * Double(state.upgradeLevel(Upgrades.baskets))) * (1 + 0.25 * Double(state.upgradeLevel(Upgrades.railway)))
             r.cash = Balance.valueScale(siteIndex: site.index) * Balance.cashFactor(layer.material) * basket
 
             // A block broken up (rather than levered) next to a bare artifact topples onto it.
@@ -379,6 +379,9 @@ public final class Game {
     public var crewHitsPerSecond: Double { Double(crewSize) * 0.6 }
 
     /// The crew picks the highest-standing cell that is not the last layer above a find.
+    /// The cell the crew is working on right now, for the scene to show.
+    public func crewTargetCell() -> (x: Int, y: Int)? { crewSize > 0 ? crewTarget(in: grid) : nil }
+
     private func crewTarget(in grid: DigGrid) -> (x: Int, y: Int)? {
         var best: (x: Int, y: Int)?
         var bestDepth = 0

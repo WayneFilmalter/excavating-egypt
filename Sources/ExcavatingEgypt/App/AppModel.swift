@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import GameCore
@@ -36,7 +37,13 @@ final class AppModel {
     /// Set once at launch when the museum earned money while the game was closed.
     var offlineReport: OfflineReport?
 
-    @ObservationIgnored private let store = SaveStore()
+    /// Development aids: EXCAVATING_EGYPT_SAVE=<path> uses another save file; `--screen tent` opens on that screen.
+    @ObservationIgnored private let store: SaveStore = {
+        if let path = ProcessInfo.processInfo.environment["EXCAVATING_EGYPT_SAVE"], !path.isEmpty {
+            return SaveStore(url: URL(fileURLWithPath: path))
+        }
+        return SaveStore()
+    }()
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var sinceSave = 0.0
@@ -49,6 +56,12 @@ final class AppModel {
         game = Game(state: loaded ?? .newGame())
         if loaded != nil { offlineReport = game.collectOfflineEarnings() }
         game.addListener { [weak self] in self?.handle($0) }
+        DevTools.applyDemo(to: game)
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "--screen"), i + 1 < args.count,
+           let s = Screen.allCases.first(where: { $0.title.lowercased() == args[i + 1].lowercased() }) {
+            screen = s
+        }
     }
 
     /// Called once when the window appears.
@@ -60,6 +73,20 @@ final class AppModel {
         InputRouter.shared.start()
         InputRouter.shared.push("app.global") { [weak self] action in self?.handleGlobal(action) ?? false }
 
+        // Number keys 1-9 pick a tool directly on the dig screen.
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.screen == .dig, !self.isPaused,
+                  event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                  !(NSApp.keyWindow?.firstResponder is NSTextView),
+                  let ch = event.charactersIgnoringModifiers, let n = Int(ch), n >= 1 else { return event }
+            let owned = self.game.ownedTools
+            guard n <= owned.count else { return event }
+            self.game.selectTool(owned[n - 1].id)
+            AudioDirector.shared.play(.uiMove)
+            return nil
+        }
+
+        DevTools.scheduleSnapshot()
         lastTick = Date()
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)
@@ -71,7 +98,7 @@ final class AppModel {
         let audio = AudioDirector.shared
         audio.musicVolume = Float(s.musicVolume)
         audio.sfxVolume = Float(s.sfxVolume)
-        audio.muted = s.muted
+        audio.muted = s.muted || ProcessInfo.processInfo.environment["EXCAVATING_EGYPT_MUTE"] != nil
     }
 
     // MARK: Navigation
@@ -87,6 +114,7 @@ final class AppModel {
         switch action {
         case .pause:
             isPaused.toggle()
+            if isPaused { save() }
             AudioDirector.shared.play(isPaused ? .uiSelect : .uiBack)
             return true
         case .pageNext, .pagePrev:
@@ -123,6 +151,7 @@ final class AppModel {
 
     func save() {
         sinceSave = 0
+        if DevTools.arguments.contains("--snapshot") { return }
         do { try store.save(game.state) } catch { showToast("Could not save: \(error.localizedDescription)") }
     }
 

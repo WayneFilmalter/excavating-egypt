@@ -25,7 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // When started with `swift run` there is no app bundle, so ask for a normal window and Dock icon.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        // Snapshot runs are automated and must not pull focus away from whatever the user is doing.
+        if !DevTools.arguments.contains("--snapshot") { NSApp.activate(ignoringOtherApps: true) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { AppModel.shared.setActive(true) }

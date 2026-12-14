@@ -44,6 +44,8 @@ public struct SiteProgress: Codable, Sendable, Equatable {
     public var grid: DigGrid
     public var headlineRecovered: Bool = false
     public var trenchesCompleted: Int = 0
+
+    public init(grid: DigGrid) { self.grid = grid }
 }
 
 public struct Settings: Codable, Sendable, Equatable {

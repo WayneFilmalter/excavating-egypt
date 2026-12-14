@@ -4,7 +4,8 @@ import Foundation
 ///
 /// Shape of the curve: each site is `valueGrowth` times richer and `hardnessGrowth` times
 /// tougher than the last. Tool levels give +12% power for +15% cost, so keeping pace with
-/// hardness costs about as much as a site earns. Nothing is ever a one-hit win.
+/// hardness costs about as much as a site earns. Tuned with a pacing simulation: the first
+/// sites take a few minutes each, the last ones around twenty minutes of active digging. Nothing is ever a one-hit win.
 public enum Balance {
     public static let valueGrowth = 1.8
     public static let hardnessGrowth = 1.6
@@ -15,8 +16,8 @@ public enum Balance {
     public static func valueScale(siteIndex i: Int) -> Double { pow(valueGrowth, Double(i)) }
     public static func hardness(siteIndex i: Int) -> Double { pow(hardnessGrowth, Double(i)) }
 
-    public static func gridSide(siteIndex i: Int) -> Int { min(10, 5 + i / 4) }
-    public static func baseDepth(siteIndex i: Int) -> Int { min(5, 2 + i / 6) }
+    public static func gridSide(siteIndex i: Int) -> Int { min(10, 5 + (i + 3) / 4) }
+    public static func baseDepth(siteIndex i: Int) -> Int { min(5, 2 + (i + 2) / 5) }
 
     public static func baseHP(_ m: Material) -> Double {
         switch m {
@@ -47,7 +48,7 @@ public enum Balance {
     // MARK: Sites
 
     public static func unlockCost(siteIndex i: Int) -> Double {
-        i <= 0 ? 0 : (400 * pow(valueGrowth, Double(i - 1))).rounded()
+        i <= 0 ? 0 : (180 * pow(valueGrowth, Double(i))).rounded()
     }
     public static func knowledgeRequired(siteIndex i: Int) -> Int { max(0, 5 * i - 2) }
 
@@ -98,7 +99,7 @@ public enum Balance {
         (spec.power[material] ?? 0) * pow(toolPowerPerLevel, Double(level))
     }
     public static func toolUpgradeCost(_ spec: ToolSpec, level: Int) -> Double {
-        (max(spec.baseCost, 10) * 0.5 * pow(toolCostPerLevel, Double(level))).rounded()
+        (max(spec.baseCost, 10) * 2.0 * pow(toolCostPerLevel, Double(level))).rounded()
     }
     /// Full repair costs a third of the tool's current worth.
     public static func repairCost(_ spec: ToolSpec, level: Int, missingFraction: Double) -> Double {
@@ -149,11 +150,11 @@ public enum Tools {
                  unlockSiteIndex: 0),
         ToolSpec(id: "trowel", name: "Pointing Trowel", blurb: "The archaeologist's main hand tool: its edge scrapes soil away a few millimetres at a time.",
                  tier: 2, baseCost: 60, maxDurability: 240, fineness: 0.8,
-                 power: [.looseSand: 3, .packedSand: 3, .silt: 3, .gravel: 2, .mudbrick: 0.9, .rubble: 0.2, .crust: 0.15],
+                 power: [.looseSand: 2.2, .packedSand: 2, .silt: 2, .gravel: 1.4, .mudbrick: 0.8, .rubble: 0.2, .crust: 0.15],
                  unlockSiteIndex: 0),
         ToolSpec(id: "scoop", name: "Hand Shovel and Bucket", blurb: "Loosened spoil is scooped into buckets and carried off so the trench stays clean.",
                  tier: 3, baseCost: 350, maxDurability: 320, fineness: 0.5,
-                 power: [.looseSand: 8, .packedSand: 5, .silt: 6, .gravel: 4, .mudbrick: 1.2, .rubble: 0.5, .crust: 0.3],
+                 power: [.looseSand: 5, .packedSand: 3.5, .silt: 4, .gravel: 2.5, .mudbrick: 1.2, .rubble: 0.5, .crust: 0.3],
                  unlockSiteIndex: 1),
         ToolSpec(id: "handpick", name: "Hand Pick", blurb: "A small pick breaks up compacted deposits that a trowel cannot bite into.",
                  tier: 4, baseCost: 1_500, maxDurability: 360, fineness: 0.35,
@@ -169,12 +170,16 @@ public enum Tools {
                  unlockSiteIndex: 6),
         ToolSpec(id: "crowbar", name: "Crowbar and Rollers", blurb: "Heavy blocks are levered up and eased onto wooden rollers rather than broken.",
                  tier: 7, baseCost: 20_000, maxDurability: 600, fineness: 0.45,
-                 power: [.block: 40, .rubble: 26, .crust: 12, .mudbrick: 8],
+                 power: [.block: 300, .rubble: 120, .crust: 60, .mudbrick: 30],
                  unlockSiteIndex: 7),
         ToolSpec(id: "pickaxe", name: "Pickaxe", blurb: "For heavy overburden and rubble well clear of anything delicate.",
                  tier: 8, baseCost: 60_000, maxDurability: 520, fineness: 0.05,
-                 power: [.looseSand: 15, .packedSand: 32, .silt: 15, .gravel: 42, .mudbrick: 46, .rubble: 42, .crust: 36, .block: 7],
+                 power: [.looseSand: 55, .packedSand: 110, .silt: 55, .gravel: 150, .mudbrick: 160, .rubble: 150, .crust: 130, .block: 25],
                  unlockSiteIndex: 9),
+        ToolSpec(id: "dredge", name: "Water Dredge", blurb: "A suction hose that lifts silt and sand gently off buried remains; standard on waterlogged and underwater sites.",
+                 tier: 9, baseCost: 600_000, maxDurability: 700, fineness: 0.7,
+                 power: [.looseSand: 900, .silt: 1_000, .gravel: 450, .packedSand: 300],
+                 unlockSiteIndex: 13),
     ]
 
     private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
@@ -201,7 +206,7 @@ public struct UpgradeSpec: Identifiable, Sendable {
 
 public enum Upgrades {
     public static let baskets = "baskets", sieve = "sieve", shoring = "shoring", crew = "crew"
-    public static let survey = "survey", whetstone = "whetstone", pump = "pump"
+    public static let survey = "survey", whetstone = "whetstone", pump = "pump", railway = "railway"
     public static let magnifier = "magnifier", library = "library"
     public static let lighting = "lighting", guides = "guides", gallery = "gallery"
     public static let giftShop = "giftshop", watchman = "watchman"
@@ -218,6 +223,8 @@ public enum Upgrades {
                     effect: "Loose sand no longer slumps into deep cuts", category: .field, baseCost: 900, costGrowth: 1, maxLevel: 1, unlockSiteIndex: 2),
         UpgradeSpec(id: crew, name: "Qufti Crew", blurb: "Skilled excavators from the town of Quft, first trained by Flinders Petrie in the 1890s, still lead digs across Egypt.",
                     effect: "+1 workman digging on his own; the crew stops short of anything fragile", category: .field, baseCost: 2_000, costGrowth: 1.55, maxLevel: 30, unlockSiteIndex: 3),
+        UpgradeSpec(id: railway, name: "Decauville Railway", blurb: "Tip-carts on light portable rail carried spoil away from the big digs at Karnak and Giza far faster than baskets.",
+                    effect: "+25% cash for every layer cleared", category: .field, baseCost: 50_000, costGrowth: 2.2, maxLevel: 20, unlockSiteIndex: 8),
         UpgradeSpec(id: survey, name: "Magnetometer Survey", blurb: "Magnetic survey maps buried walls and pits before a spade goes in the ground.",
                     effect: "Disturbed-soil hints show from further away and from higher up", category: .field, baseCost: 12_000, costGrowth: 14, maxLevel: 2, unlockSiteIndex: 5),
         UpgradeSpec(id: pump, name: "Water Pump", blurb: "Near the Nile the water table is high, and deep trenches must be pumped dry.",

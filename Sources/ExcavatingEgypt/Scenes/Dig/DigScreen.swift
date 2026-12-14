@@ -1,10 +1,16 @@
 import SwiftUI
 import GameCore
 
-// PLACEHOLDER: replaced by the real screen.
+/// The main dig screen: a real-time SceneKit trench with a SwiftUI overlay on top.
 struct DigScreen: View {
+    private let director = DigDirector.shared
+
     var body: some View {
-        Text("DigScreen").font(Theme.title()).foregroundStyle(Theme.papyrus)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        ZStack {
+            DigSceneView(director: director)
+            DigOverlay(director: director, model: director.model)
+        }
+        .clipped()
+        .inputHandler("dig") { action in director.handle(action) }
     }
 }

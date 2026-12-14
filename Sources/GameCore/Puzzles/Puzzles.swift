@@ -73,9 +73,10 @@ public enum PuzzleFactory {
     /// Practice questions for one scribe-school lesson: every sign once, then its words.
     public static func lessonDrill<R: RandomNumberGenerator>(lesson n: Int, using rng: inout R) -> [ChoiceStep] {
         let glyphs = Content.glyphs(inLesson: n)
-        let allSounds = Content.glyphs.filter { $0.kind == glyphs.first?.kind }.map(\.sound)
         var steps: [ChoiceStep] = glyphs.shuffled(using: &rng).map { g in
-            let (choices, ans) = shuffledChoices(correct: g.sound, pool: allSounds, using: &rng)
+            // Wrong answers come from signs of the same kind, so a numeral is never offered as a sound.
+            let pool = Content.glyphs.filter { $0.kind == g.kind }.map(\.sound)
+            let (choices, ans) = shuffledChoices(correct: g.sound, pool: pool, using: &rng)
             let prompt = g.kind == .numeral ? "What number is this sign?" :
                 (g.kind == .determinative ? "What idea does this silent sign mark?" : "What does this sign read?")
             return ChoiceStep(id: "lesson\(n).\(g.id)", prompt: prompt, glyphs: g.char, choices: choices, answer: ans,

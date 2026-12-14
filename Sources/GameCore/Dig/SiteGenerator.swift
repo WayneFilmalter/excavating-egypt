@@ -60,14 +60,27 @@ public enum SiteGenerator {
                 var (w, h) = spec.size.footprint
                 if rng.unit() < 0.5 { swap(&w, &h) }
                 w = min(w, side - 2); h = min(h, side - 2)
-                for _ in 0..<60 {
+                func clashes(_ x: Int, _ y: Int, gap: Int) -> Bool {
+                    grid.artifacts.contains { a in
+                        !(x + w + gap <= a.x || a.x + a.w + gap <= x || y + h + gap <= a.y || a.y + a.h + gap <= y)
+                    }
+                }
+                var placed = false
+                // Prefer the interior with a clear cell between finds.
+                for _ in 0..<80 where !placed {
                     let x = 1 + Int(rng.unit() * Double(side - 1 - w))
                     let y = 1 + Int(rng.unit() * Double(side - 1 - h))
-                    let candidate = BuriedArtifact(specID: spec.id, x: x, y: y, w: w, h: h)
-                    let clash = grid.artifacts.contains { a in
-                        !(x + w + 1 <= a.x || a.x + a.w + 1 <= x || y + h + 1 <= a.y || a.y + a.h + 1 <= y)
+                    if !clashes(x, y, gap: 1) {
+                        grid.artifacts.append(BuriedArtifact(specID: spec.id, x: x, y: y, w: w, h: h)); placed = true
                     }
-                    if !clash { grid.artifacts.append(candidate); break }
+                }
+                // Small trenches: take any free spot, edges included.
+                for gap in [1, 0] where !placed {
+                    for y in 0...(side - h) where !placed {
+                        for x in 0...(side - w) where !placed && !clashes(x, y, gap: gap) {
+                            grid.artifacts.append(BuriedArtifact(specID: spec.id, x: x, y: y, w: w, h: h)); placed = true
+                        }
+                    }
                 }
             }
         }
